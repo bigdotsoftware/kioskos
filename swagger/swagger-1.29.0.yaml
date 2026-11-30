@@ -1240,6 +1240,35 @@ paths:
                 cpu_count: 4
                 cpu_usage_percent: 12.3
                 cpu_temp: 54.3
+  /api/usb/status:
+    get:
+      tags:
+      - System & diagnostics
+      operationId: system_usb_status
+      summary: Pobierz diagnostykę USB
+      description: |
+        Zwraca informacje o urządzeniach, zasilaniu, topologii i zdarzeniach jądra.
+        Token Bearer można uzyskać przez POST /api/login, podając JSON z polem `pin`.
+        Odpowiedź 200 może zawierać niedostępne pomiary; `status: ok` nie
+        oznacza, że wszystkie dane są dostępne ani że w logach nie ma innych
+        błędów USB.
+      responses:
+        '200':
+          description: Wynik diagnostyki USB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsbStatusResponse'
+        '500':
+          description: Błąd podczas zbierania danych diagnostycznych.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosticError'
+              example:
+                status: error
+                error: Błąd odczytu danych diagnostycznych
+
   /api/usb-devices:
     get:
       tags:
@@ -5337,3 +5366,275 @@ components:
         where:
           type: object
           additionalProperties: true
+
+    UsbStatusResponse:
+      type: object
+      required: [status, summary, devices, topology, pmic, throttled, kernel, measurement_info]
+      properties:
+        status:
+          type: string
+          enum: [ok, warning]
+          description: Ostrzeżenie dotyczy aktywnego zbyt niskiego napięcia lub przetężenia wykrytego w logach.
+        summary:
+          $ref: '#/components/schemas/UsbSummary'
+        devices:
+          type: array
+          description: Obejmuje również koncentratory główne USB.
+          items:
+            $ref: '#/components/schemas/UsbDevice'
+        topology:
+          $ref: '#/components/schemas/UsbTopology'
+        pmic:
+          $ref: '#/components/schemas/Pmic'
+        throttled:
+          $ref: '#/components/schemas/Throttled'
+        kernel:
+          $ref: '#/components/schemas/KernelEvents'
+        measurement_info:
+          $ref: '#/components/schemas/MeasurementInfo'
+      example:
+          status: ok
+          summary:
+            usb_devices: 1
+            undervoltage:
+              active: false
+              description: Aktualnie zbyt niskie napięcie
+            overcurrent: false
+          devices:
+            - path: '3-2'
+              bus: '3'
+              device: '2'
+              vendor_id: '0416'
+              product_id: c168
+              manufacturer: Example
+              product: USB Touchscreen
+              serial: null
+              speed: '12'
+              usb_version: '1.10'
+              max_power: 100mA
+              max_power_ma: 100
+              power_control: auto
+              runtime_status: active
+              authorized: '1'
+          topology:
+            available: true
+            raw: 'Bus 003.Port 001: Dev 001'
+          pmic:
+            available: true
+            values:
+              EXT5V_V: 5.1
+            raw: 'EXT5V_V volt(24)=5.1V'
+          throttled:
+            available: true
+            raw: throttled=0x0
+            hex: '0x0'
+            value: 0
+            status: ok
+            current_problem: false
+            historical_problem: false
+            flags:
+              undervoltage_now:
+                active: false
+                description: Aktualnie zbyt niskie napięcie
+              frequency_capped_now:
+                active: false
+                description: Aktualnie ograniczona częstotliwość
+              throttled_now:
+                active: false
+                description: Aktualnie aktywny throttling
+              soft_temperature_limit_now:
+                active: false
+                description: Aktualny limit temperatury
+              undervoltage_occurred:
+                active: false
+                description: Wystąpiło zbyt niskie napięcie
+              frequency_capped_occurred:
+                active: false
+                description: Wystąpiło ograniczenie częstotliwości
+              throttled_occurred:
+                active: false
+                description: Wystąpił throttling
+              soft_temperature_limit_occurred:
+                active: false
+                description: Wystąpił limit temperatury
+          kernel:
+            available: true
+            overcurrent_detected: false
+            overcurrent_events: []
+            events: []
+          measurement_info:
+            max_power: USB device descriptor declared value
+            actual_device_current: false
+            pmic_current: Board/power rail readings, not individual USB port readings
+
+    UsbSummary:
+      type: object
+      required: [usb_devices, undervoltage, overcurrent]
+      properties:
+        usb_devices:
+          type: integer
+          minimum: 0
+          description: Liczba pozycji w tablicy devices.
+        undervoltage:
+          description: Obiekt flagi, gdy odczyt throttlingu jest dostępny; false, gdy nie jest dostępny.
+          oneOf:
+            - $ref: '#/components/schemas/ThrottledFlag'
+            - type: boolean
+        overcurrent:
+          type: boolean
+          description: Czy wykryto przetężenie w dostępnych zdarzeniach jądra.
+    UsbDevice:
+      type: object
+      required:
+        - path
+        - bus
+        - device
+        - vendor_id
+        - product_id
+        - manufacturer
+        - product
+        - serial
+        - speed
+        - usb_version
+        - max_power
+        - max_power_ma
+        - power_control
+        - runtime_status
+        - authorized
+      properties:
+        path:
+          type: string
+          description: Nazwa katalogu urządzenia w sysfs.
+        bus:
+          type: string
+        device:
+          type: string
+        vendor_id:
+          type: string
+        product_id:
+          type: string
+        manufacturer:
+          type: string
+        product:
+          type: string
+        serial:
+          type: string
+        speed:
+          type: string
+          description: Prędkość z sysfs w Mb/s.
+        usb_version:
+          type: string
+        max_power:
+          type: string
+          description: Maksymalny pobór deklarowany przez urządzenie, nie pomiar rzeczywistego prądu.
+        max_power_ma:
+          type: number
+          minimum: 0
+          description: Wartość max_power odczytana jako liczba w mA.
+        power_control:
+          type: string
+        runtime_status:
+          type: string
+        authorized:
+          type: string
+          description: Wartość autoryzacji urządzenia z sysfs, np. "1" lub "0".
+    UsbTopology:
+      type: object
+      required: [available, raw]
+      properties:
+        available:
+          type: boolean
+        raw:
+          type: string
+          description: Surowy wynik lsusb -t.
+    Pmic:
+      type: object
+      required: [available, raw]
+      properties:
+        available:
+          type: boolean
+        raw:
+          type: string
+          description: Surowy wynik vcgencmd pmic_read_adc.
+        values:
+          type: object
+          description: Pomiary linii zasilania płytki, nie poszczególnych portów USB; np. nazwy zakończone na _A lub _V.
+          additionalProperties:
+            type: number
+    Throttled:
+      type: object
+      required: [available, raw, hex, value, flags]
+      properties:
+        available:
+          type: boolean
+        raw:
+          type: string
+          description: Surowy wynik vcgencmd get_throttled.
+        hex:
+          type: string
+        value:
+          type: number
+        status:
+          type: string
+          enum: [ok, warning, historical_warning]
+          description: Pole występuje, gdy odczyt jest dostępny.
+        current_problem:
+          type: boolean
+        historical_problem:
+          type: boolean
+        flags:
+          type: object
+          description: Flagi aktualne i historyczne; pusty obiekt, gdy odczyt jest niedostępny.
+          additionalProperties:
+            $ref: '#/components/schemas/ThrottledFlag'
+    ThrottledFlag:
+      type: object
+      required: [active, description]
+      properties:
+        active:
+          type: boolean
+        description:
+          type: string
+    KernelEvents:
+      type: object
+      required: [available, events]
+      properties:
+        available:
+          type: boolean
+        overcurrent_detected:
+          type: boolean
+          description: Pole występuje, gdy odczyt logu jest dostępny.
+        overcurrent_events:
+          type: array
+          items:
+            type: string
+        events:
+          type: array
+          description: Do 100 ostatnich pasujących zdarzeń; zawiera zarówno informacje, jak i błędy.
+          items:
+            type: string
+    MeasurementInfo:
+      type: object
+      required: [max_power, actual_device_current, pmic_current]
+      properties:
+        max_power:
+          type: string
+        actual_device_current:
+          type: boolean
+          description: Czy mierzony jest rzeczywisty prąd poszczególnych urządzeń USB.
+        pmic_current:
+          type: string
+    Unauthorized:
+      type: object
+      required: [error]
+      properties:
+        error:
+          const: unauthorized
+    DiagnosticError:
+      type: object
+      required: [status, error]
+      properties:
+        status:
+          const: error
+        error:
+          type: string
