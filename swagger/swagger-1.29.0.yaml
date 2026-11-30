@@ -7,7 +7,7 @@ info:
     scanner events, licensing and reverse-support functionality. PosnetServer, IngenicoServer and BocaTicketServer proxy subpaths are intentionally described as
     transparent downstream proxies because their detailed schemas are implemented by the downstream services.
 servers:
-- url: http://localhost:4100
+- url: http://localhost:8080
   description: Kiosk backend API
 tags:
 - name: General
@@ -2075,6 +2075,69 @@ paths:
                 $ref: '#/components/schemas/GenericResponse'
               example:
                 ok: true
+
+  /api/display/cdp/{screen}/start:
+    post:
+      tags:
+      - Display
+      summary: Start CDP
+      description: Start CDP
+      operationId: display_cdp_start_post
+      parameters:
+        - name: screen
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayCdpResponse'
+
+  /api/display/cdp/{screen}/stop:
+    post:
+      tags:
+      - Display
+      summary: Start CDP
+      description: Start CDP
+      operationId: display_cdp_stop_post
+      parameters:
+        - name: screen
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayCdpResponse'
+
+  /api/display/cdp/{screen}/status:
+    get:
+      tags:
+      - Display
+      summary: Start CDP
+      description: Start CDP
+      operationId: display_cdp_status_get
+      parameters:
+        - name: screen
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayCdpResponse'
 
   /api/display/touch-devices:
     post:
@@ -4859,6 +4922,22 @@ components:
           type: boolean
         error:
           type: string
+
+    DisplayCdpResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        error:
+          type: string
+          example: ""
+        screen:
+          type: string
+          example: "main"
+        running:
+          type: boolean
+          example: true
 
     DisplayTouchDevicesResponse:
       type: object
