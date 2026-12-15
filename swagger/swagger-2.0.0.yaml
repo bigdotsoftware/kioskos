@@ -2202,6 +2202,105 @@ paths:
               schema:
                 $ref: '#/components/schemas/DisplayTouchDevicesResponse'
 
+  /api/display/screenshot/{screen}:
+    get:
+      tags:
+      - Display
+      parameters:
+      - name: screen
+        in: path
+        required: true
+        description: |
+          Ekran do przechwycenia: `main` - ekran kasjera (HDMI-A-1),
+          `customer` - ekran klienta (HDMI-A-2).
+        schema:
+          type: string
+          enum: [main, customer]
+      operationId: getDisplayScreenshot
+      summary: Pobierz zrzut ekranu (PNG)
+      description: |
+        Backend wykonuje zrzut przez `grim` w pełnej natywnej rozdzielczości wybranego wyjścia
+        (Wayland/labwc) i zwraca go jako PNG. Odpowiedź nie jest cache'owana.
+        Token Bearer można uzyskać przez POST /api/login, podając JSON z polem `pin`.
+        Endpoint przyjmuje również metodę POST (bez treści) o tym samym działaniu.
+      responses:
+        '200':
+          description: Zrzut ekranu.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Nieznany ekran.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayScreenshotError'
+        '401':
+          description: Brak lub nieprawidłowy token.
+        '500':
+          description: Zrzut się nie powiódł (np. brak `grim`, wyjście niepodłączone lub brak socketu Wayland).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayScreenshotError'
+              example:
+                ok: false
+                error: Brak narzędzia grim (apt install grim)
+        '504':
+          description: Przekroczono czas wykonania zrzutu (15 s).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayScreenshotError'
+    post:
+      tags:
+      - Display
+      parameters:
+      - name: screen
+        in: path
+        required: true
+        description: |
+          Ekran do przechwycenia: `main` - ekran kasjera (HDMI-A-1),
+          `customer` - ekran klienta (HDMI-A-2).
+        schema:
+          type: string
+          enum: [main, customer]
+      operationId: postDisplayScreenshot
+      summary: Pobierz zrzut ekranu (PNG) - metoda POST
+      description: Działa tak samo jak GET; odpowiedzi jak w `getDisplayScreenshot`.
+
+      responses:
+        '200':
+          description: Zrzut ekranu.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Nieznany ekran.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayScreenshotError'
+        '401':
+          description: Brak lub nieprawidłowy token.
+        '500':
+          description: Zrzut się nie powiódł.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayScreenshotError'
+        '504':
+          description: Przekroczono czas wykonania zrzutu (15 s).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayScreenshotError'
+
+
   /api/display/mode:
     post:
       tags:
@@ -5039,6 +5138,13 @@ components:
         running:
           type: boolean
           example: true
+
+    DisplayScreenshotError:
+      type: object
+      required: [ok, error]
+      properties:
+        ok: {type: boolean, const: false}
+        error: {type: string}
 
     DisplayTouchDevicesResponse:
       type: object
