@@ -3158,6 +3158,78 @@ paths:
                 mode: automatic
                 description: czas będzie synchronizowany automatycznie (NTP/operator)
                 time_source: network
+  /api/androidtv/diagnose:
+    post:
+      tags:
+      - Android TV
+      operationId: diagnoseAndroidTv
+      summary: Uruchom analizę obciążenia monitora Android
+      description: |
+        Przez ADB mierzy obciążenie CPU wątków aplikacji `eu.bigdotsoftware.KioskLauncher`
+        (`top -H`), liczbę klatek w 3 s (`dumpsys gfxinfo`) oraz liczbę linii logcat w 2 s,
+        a następnie stawia diagnozę. Żądanie blokuje się ok. 5 s.
+        Token Bearer można uzyskać przez POST /api/login, podając JSON z polem `pin`.
+        Równoległe uruchomienie zwraca 409. Brak gotowego urządzenia ADB lub
+        niedziałająca aplikacja dają odpowiedź 200 z `success: false`.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Wynik analizy albo błąd opisany w `success`/`error`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/AndroidTvDiagnoseResult'
+                  - $ref: '#/components/schemas/AndroidTvDiagnoseError'
+              examples:
+                problem:
+                  summary: Wykryto problem
+                  value:
+                    success: true
+                    ok: false
+                    package: eu.bigdotsoftware.KioskLauncher
+                    pid: 1234
+                    cpu: {total: 58.5, main: 30.0, render: 20.5, webview: 8.0}
+                    fps: 30
+                    frames: 90
+                    janky: 5.5%
+                    views: '12'
+                    log_lines: 60
+                    problems: [redraw, log_spam]
+                    report: "🔍 DIAGNOSTYKA WYDAJNOŚCI: eu.bigdotsoftware.KioskLauncher\n..."
+                app_not_running:
+                  summary: Aplikacja nie działa
+                  value:
+                    success: false
+                    package: eu.bigdotsoftware.KioskLauncher
+                    error: app_not_running
+                    report: "❌ BŁĄD: Aplikacja eu.bigdotsoftware.KioskLauncher nie jest uruchomiona."
+                adb_not_ready:
+                  summary: ADB niegotowy
+                  value:
+                    success: false
+                    error: ADB device not ready (state=offline)
+        '401':
+          description: Brak lub nieprawidłowy token.
+        '409':
+          description: Analiza jest już uruchomiona.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AndroidTvDiagnoseError'
+        '500':
+          description: Nieoczekiwany błąd serwera.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AndroidTvDiagnoseError'
+
   /api/androidtv/kiosklauncher/status:
     get:
       tags:
@@ -5162,6 +5234,56 @@ components:
       example:
         ok: true
         payment: {}
+
+    AndroidTvDiagnoseError:
+      type: object
+      required: [success, error]
+      properties:
+        success: {type: boolean, const: false}
+        error: {type: string}
+        package: {type: string}
+        report:
+          type: string
+          description: Częściowy raport tekstowy (jeśli dostępny).
+    AndroidTvDiagnoseResult:
+      type: object
+      required: [success, ok, pid, cpu, fps, frames, janky, views, log_lines, problems, report]
+      properties:
+        success: {type: boolean, const: true}
+        ok:
+          type: boolean
+          description: true, gdy CPU ≤ 40% i FPS < 5 w spoczynku.
+        package: {type: string}
+        pid: {type: integer}
+        cpu:
+          type: object
+          description: Zużycie CPU w % (jeden rdzeń).
+          properties:
+            total: {type: number}
+            main: {type: number}
+            render: {type: number}
+            webview: {type: number}
+        fps:
+          type: integer
+          description: Średni FPS w spoczynku z próbki 3 s.
+        frames: {type: integer}
+        janky:
+          type: string
+          description: Procent zacięć albo "brak danych".
+        views:
+          type: string
+          description: Liczba widoków natywnych albo "brak danych".
+        log_lines:
+          type: integer
+          description: Linie logcat w 2 s.
+        problems:
+          type: array
+          items:
+            type: string
+            enum: [redraw, main_thread, log_spam]
+        report:
+          type: string
+          description: Pełny raport tekstowy po polsku.
 
     MySQLStatus:
       type: object
